@@ -118,8 +118,8 @@ Export.image.toDrive({image: lights.clip(india), description: 'viirs_india',
 ```
 
 Commit `data/district_baseline.csv` and `data/india_districts.geojson` together, because the
-baseline rows use ids made from that boundary file. Then remove the `fetch_boundaries` step from
-`render.yaml`, which would otherwise overwrite your file.
+baseline rows use ids made from that boundary file. `render.yaml` does not run `fetch_boundaries`,
+which would overwrite the committed file.
 
 ## Deploy for ₹0
 

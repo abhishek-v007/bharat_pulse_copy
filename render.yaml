@@ -5,8 +5,9 @@ services:
     runtime: python
     plan: free
     rootDir: backend
-    # Boundaries are fetched at build time, so cold starts do not re-download them.
-    buildCommand: pip install -r requirements.txt && python -m scripts.fetch_boundaries
+    # District boundaries are committed in backend/data. Do not run fetch_boundaries
+    # here: it would replace the corrected 738-district file with the older download.
+    buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
