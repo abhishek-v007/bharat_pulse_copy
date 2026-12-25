@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Anek Latin", "Noto Sans", system-ui, sans-serif;
+  --color-ink: #1f2527;
+  --color-muted: #566166;
+  --color-rule: #e1e6e8;
+  --color-wash: #f1f4f5;
+  --color-survey: #00677a; /* actions, transit */
+  --color-tint: #d5eef2; /* selected controls */
+  --color-bazaar: #7b3f86; /* markets */
+  --shadow-float: 0 1px 2px rgb(31 37 39 / 0.2), 0 3px 10px rgb(31 37 39 / 0.14);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leaflet sets its own font on the container. */
+.leaflet-container {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  background: var(--color-wash);
+}
+
+/* Quieter base map, so the score circle and places stand out. */
+.quiet-tiles {
+  filter: saturate(0.6) brightness(1.06) contrast(0.92);
+}
+
+.leaflet-container .leaflet-bar {
+  margin: 0 12px 12px 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: var(--shadow-float);
+}
+.leaflet-container .leaflet-bar a {
+  width: 40px;
+  height: 40px;
+  color: var(--color-muted);
+  font-size: 22px;
+  line-height: 40px;
+}
+.leaflet-container .leaflet-popup-content-wrapper {
+  border-radius: 12px;
+}
+.map-icon {
+  border: 0;
+  background: none;
+}
+
+/* On phones the zoom buttons would sit under the sheet; pinch works instead. */
+@media (max-width: 767px) {
+  .leaflet-control-zoom {
+    display: none;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-survey);
+  outline-offset: 2px;
+}
+
+/* The search pill draws the focus ring around the whole field. */
+.ring-on-parent:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

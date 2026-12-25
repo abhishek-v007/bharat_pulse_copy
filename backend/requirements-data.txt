@@ -1,0 +1,4 @@
+# Only for scripts/build_baseline.py, run once on your own machine.
+-r requirements.txt
+rasterio>=1.4,<2
+numpy>=1.26

@@ -1,0 +1,12 @@
+[
+  { "name": "Connaught Place, New Delhi", "lat": 28.632, "lon": 77.219 },
+  { "name": "Bandra West, Mumbai", "lat": 19.058, "lon": 72.83 },
+  { "name": "MG Road, Bengaluru", "lat": 12.976, "lon": 77.607 },
+  { "name": "T Nagar, Chennai", "lat": 13.039, "lon": 80.234 },
+  { "name": "Charminar, Hyderabad", "lat": 17.362, "lon": 78.475 },
+  { "name": "Park Street, Kolkata", "lat": 22.555, "lon": 88.35 },
+  { "name": "Hazratganj, Lucknow", "lat": 26.848, "lon": 80.943 },
+  { "name": "Manek Chowk, Ahmedabad", "lat": 23.024, "lon": 72.589 },
+  { "name": "FC Road, Pune", "lat": 18.522, "lon": 73.841 },
+  { "name": "Sector 17, Chandigarh", "lat": 30.74, "lon": 76.783 }
+]
