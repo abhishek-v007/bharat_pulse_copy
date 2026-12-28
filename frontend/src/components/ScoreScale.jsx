@@ -1,47 +1,41 @@
-import { BANDS, bandFor } from "../density.js";
+import { bandFor } from "../density.js";
+import { Meter, StatusBadge } from "./ui.jsx";
 
-/** The live answer first: band and score, then where that sits from 0 to 100. */
-export default function ScoreScale({ score, status, live }) {
+/** The answer first: how busy, what to do about it, then where that sits from 0 to 100. */
+export default function ScoreScale({ score, live, checkedAt }) {
   const band = bandFor(score);
+  const rounded = Math.round(score);
   return (
     <div>
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-muted">{live ? "Live now" : "Estimate, not live"}</p>
-          <p className="text-3xl leading-tight font-semibold" style={{ color: band.ink }}>
-            {status}
-          </p>
-        </div>
-        <p className="leading-none">
-          <span className="text-5xl font-semibold" style={{ fontStretch: "85%" }}>
-            {Math.round(score)}
-          </span>
-          <span className="text-muted"> / 100</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge score={score} />
+        <span className="text-xs text-muted">
+          {live ? `Live, checked at ${checkedAt}` : "Estimate, not live"}
+        </span>
+      </div>
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <p className="text-lg leading-snug font-semibold">
+          {live ? band.advice : `Places like this are usually ${band.status.toLowerCase()}.`}
+        </p>
+        <p className="shrink-0 font-mono leading-none font-semibold">
+          <span className="text-3xl">{rounded}</span>
+          <span className="text-sm text-muted">/100</span>
         </p>
       </div>
       <div
         role="meter"
-        aria-label="Busyness score"
+        aria-label="How busy"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(score)}
-        aria-valuetext={`${Math.round(score)} out of 100, ${status}`}
-        className="relative mt-3"
+        aria-valuenow={rounded}
+        aria-valuetext={`${rounded} out of 100, ${band.status}`}
+        className="mt-3"
       >
-        <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-          {BANDS.map((b) => (
-            <span
-              key={b.status}
-              className="flex-1"
-              style={{ background: b.color, opacity: b === band ? 1 : 0.3 }}
-            />
-          ))}
-        </div>
-        <span
-          aria-hidden="true"
-          className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-ink shadow-float transition-[left] duration-500"
-          style={{ left: `clamp(8px, ${score}%, calc(100% - 8px))` }}
-        />
+        <Meter score={score} className="h-2.5" />
+      </div>
+      <div className="mt-1.5 flex justify-between text-xs text-muted" aria-hidden="true">
+        <span>Quiet</span>
+        <span>Packed</span>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-"""BharatPulse API.
+"""CrowdFinder API.
 
 External services are called only when someone analyses a point or searches.
 Listing districts and drawing boundaries costs no quota.
@@ -7,6 +7,7 @@ Listing districts and drawing boundaries costs no quota.
 import asyncio
 import datetime as dt
 import logging
+from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -22,7 +23,7 @@ from bharatpulse.cache import AsyncTTLCache
 from bharatpulse.config import DATA_DIR, RADIUS_M, Settings
 from bharatpulse.history import IST, History
 from bharatpulse.scoring import classify, commercial_score, fuse, traffic_score
-from bharatpulse.sources import NoTrafficData, Nominatim, Overpass, SourceError, TomTom
+from bharatpulse.sources import NoTrafficData, Nominatim, Overpass, Photon, SourceError, TomTom, TomTomSearch
 from bharatpulse.tracker import Tracker
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -52,9 +53,11 @@ class Services:
         self.tomtom = TomTom(client, settings)
         self.overpass = Overpass(client, settings)
         self.nominatim = Nominatim(client, settings)
+        self.suggesters = [TomTomSearch(client, settings), Photon(client, settings)]
         self.analyses = AsyncTTLCache(maxsize=5000)
         self.places = AsyncTTLCache(maxsize=2000)  # shops change slowly: kept for a day
         self.searches = AsyncTTLCache(maxsize=2000)
+        self.suggestions = AsyncTTLCache(maxsize=5000)
         self.typicals = AsyncTTLCache(maxsize=2000)
         self.tracker = Tracker(tracked, SLOTS, history, self.check)
 
@@ -83,7 +86,7 @@ class Services:
         warnings, retry_soon = [], False
 
         if isinstance(flow, NoTrafficData):
-            warnings.append("No live traffic data for the roads here.")
+            warnings.append("There is no live traffic for the roads here.")
             flow = None
         elif isinstance(flow, SourceError):
             warnings.append(str(flow))
@@ -100,9 +103,9 @@ class Services:
             raise pois
 
         if flow and (flow["confidence"] or 1) < 0.5:
-            warnings.append("Few vehicles are reporting here, so the traffic reading is uncertain.")
+            warnings.append("Few cars are sharing their speed here, so this could be off.")
         if pois and pois["capped"]:
-            warnings.append("Very dense area: the shop count stops at 3,000.")
+            warnings.append("There are more than 3,000 shops here, so we stopped counting.")
 
         baseline = self.baselines.lookup(
             district.id if district else None, district.state if district else None
@@ -189,7 +192,7 @@ async def lifespan(app: FastAPI):
             checks.cancel()
 
 
-app = FastAPI(title="BharatPulse API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="CrowdFinder API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
@@ -237,6 +240,19 @@ async def district_boundary(request: Request, district_id: str) -> dict:
     return feature
 
 
+@app.get("/api/places")
+async def places(request: Request) -> dict:
+    """The automatically checked places with their newest saved reading. Spends no quota."""
+    s: Services = request.app.state.services
+
+    def read() -> list:
+        return [
+            p | {"latest": s.history.latest(p["lat"], p["lon"])} for p in s.tracker.places()
+        ]
+
+    return {"places": await asyncio.to_thread(read)}
+
+
 @app.get("/api/search")
 async def search(
     request: Request,
@@ -269,6 +285,75 @@ async def search(
     return value
 
 
+@app.get("/api/suggest")
+async def suggest(
+    request: Request,
+    q: Annotated[str, Query(min_length=2, max_length=120)],
+    district: str | None = None,
+) -> dict:
+    """Matches to show while someone types: places first, then district names.
+
+    District names come from our own list, so they still work if both services are down.
+    """
+    s: Services = request.app.state.services
+    area = s.find_district(district)
+    text = " ".join(q.lower().split())
+
+    async def run() -> list:
+        near = area.geometry.representative_point() if area else None
+        words = text.split()
+
+        def matches(row: dict) -> bool:
+            """Every typed word starts a word of the name. TomTom also returns loose guesses."""
+            name = row["name"].lower().split()
+            return all(any(part.startswith(w) for part in name) for w in words)
+
+        rows, answered = [], False
+        for source in s.suggesters:
+            try:
+                rows += await source.suggest(text, (near.y, near.x) if near else None)
+                answered = True
+            except SourceError:
+                continue
+            if any(map(matches, rows)):
+                break
+        if not answered:
+            raise SourceError("Suggestions aren't available right now.")
+        # Loose guesses still help with a spelling mistake, when nothing matches properly.
+        rows = [r for r in rows if matches(r)] or rows
+        found, seen = [], set()
+        for row in rows:
+            home = s.index.locate(row["lat"], row["lon"])
+            key = (row["name"].lower(), row["label"].lower())
+            if key in seen or (home is None and not s.index.is_sample):
+                continue  # a repeat, or just across the border
+            seen.add(key)
+            found.append((not (area and home and home.id == area.id), row))
+        found.sort(key=lambda pair: pair[0])  # the chosen district first, otherwise the service's order
+        # At most two of one name, unless there is nothing else to show.
+        names, first, spare = Counter(), [], []
+        for _, row in found:
+            name = row["name"].lower()
+            names[name] += 1
+            (first if names[name] <= 2 else spare).append(row)
+        return (first + spare)[:7]
+
+    try:
+        places, _ = await s.suggestions.get_or_create(
+            (text, area.id if area else None), run, lambda _: DAY
+        )
+    except SourceError:
+        places = []
+    districts = [
+        {"id": d.id, "name": d.name, "state": d.state}
+        for d in s.index.by_id.values()
+        if any(part.startswith(text) for part in (d.name.lower(), *d.name.lower().split()))
+    ]
+    # "goa" should find North Goa before Goalpara.
+    districts.sort(key=lambda d: f" {text} " not in f" {d['name'].lower()} ")
+    return {"places": places, "districts": districts[:3]}
+
+
 @app.get("/api/analyze")
 async def analyze(request: Request, lat: Lat, lon: Lon, district: str | None = None) -> dict:
     """Composite footfall score for the 1.5 km around a point.
@@ -282,7 +367,7 @@ async def analyze(request: Request, lat: Lat, lon: Lon, district: str | None = N
     found = s.index.locate(lat, lon)
     if found is None:
         if not s.index.is_sample:
-            raise HTTPException(422, "That point is outside India. Pick a place inside a district.")
+            raise HTTPException(422, "That place is outside India. Pick a place inside India.")
         found = s.find_district(district)
 
     result, cached = await s.analysis(lat, lon, found)
@@ -327,10 +412,10 @@ async def typical(
 
     found = s.index.locate(lat, lon)
     if found is None and not s.index.is_sample:
-        raise HTTPException(422, "That point is outside India. Pick a place inside a district.")
+        raise HTTPException(422, "That place is outside India. Pick a place inside India.")
     result, _ = await s.analysis(lat, lon, found)
     if not result["_path"]:
-        return reply | {"slots": [], "reason": "TomTom has no usual traffic for the roads here."}
+        return reply | {"slots": [], "reason": "We don't have usual busy hours for the roads here."}
     try:
         shares, _ = await s.typicals.get_or_create(
             (lat, lon, now.strftime("%Y-%m"), weekday),
@@ -340,7 +425,7 @@ async def typical(
     except SourceError as exc:
         return reply | {"slots": [], "reason": str(exc)}
     if all(v is None for v in shares):
-        return reply | {"slots": [], "reason": "TomTom did not return usual traffic. Try again soon."}
+        return reply | {"slots": [], "reason": "Usual busy hours didn't load. Try again in a minute."}
 
     parts = {k: v["score"] for k, v in result["components"].items()}
     slots = []

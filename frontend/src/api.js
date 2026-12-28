@@ -21,8 +21,10 @@ async function get(path, params = {}, signal) {
 
 export const api = {
   districts: (signal) => get("/api/districts", {}, signal),
+  places: (signal) => get("/api/places", {}, signal),
   boundary: (id, signal) => get(`/api/districts/${encodeURIComponent(id)}/boundary`, {}, signal),
   search: (q, district, signal) => get("/api/search", { q, district }, signal),
+  suggest: (q, district, signal) => get("/api/suggest", { q, district }, signal),
   analyze: (lat, lon, district, signal) => get("/api/analyze", { lat, lon, district }, signal),
   history: (lat, lon, signal) => get("/api/history", { lat, lon }, signal),
   typical: (lat, lon, day, signal) => get("/api/typical", { lat, lon, day }, signal),

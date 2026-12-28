@@ -1,4 +1,4 @@
-# BharatPulse
+# CrowdFinder by Gen2
 
 Pick any district in India, search a locality or click the map, and get a 0 to 100 estimate of how
 busy the surrounding 1.5 km is right now.
@@ -22,7 +22,7 @@ bharatpulse/
 │   │   ├── boundaries.py           District polygons and point lookup
 │   │   ├── baseline.py             Population and night-light baseline
 │   │   ├── scoring.py              Formula, weights and bands
-│   │   ├── sources.py              TomTom, Overpass and Nominatim clients
+│   │   ├── sources.py              TomTom, Overpass, Nominatim and Photon clients
 │   │   └── history.py              Past live scores and saved typical patterns
 │   ├── data/sample_districts.geojson
 │   ├── scripts/
@@ -46,7 +46,9 @@ You need Python 3.11 or newer and Node 20.19 or newer.
 | Key | Where | Without it |
 |---|---|---|
 | TomTom | Sign up at https://developer.tomtom.com and copy the key from your dashboard. No card. | Every score is a baseline estimate |
-| CARTO | Request one at https://carto.com/basemaps/apikey. No account. | Standard OpenStreetMap tiles are used |
+
+Suggestions while typing use the same TomTom key, up to `SEARCH_DAILY_LIMIT` a day, then fall back to
+the free Photon server. The map uses OpenFreeMap, which needs no key.
 
 ### 2. Start the API
 
@@ -75,7 +77,7 @@ In a second terminal:
 ```bash
 cd frontend
 npm install
-cp .env.example .env                 # optional: add VITE_CARTO_KEY
+cp .env.example .env
 npm run dev
 ```
 
@@ -134,7 +136,7 @@ which would overwrite the committed file.
 **Frontend on Vercel**
 
 1. Import the same repository and set Root Directory to `frontend`.
-2. Add `VITE_API_BASE_URL` = `https://YOUR-API.onrender.com`, and `VITE_CARTO_KEY` if you have one.
+2. Add `VITE_API_BASE_URL` = `https://YOUR-API.onrender.com`.
 3. Deploy, then copy the site URL into `ALLOWED_ORIGINS` on Render, with no trailing slash.
 
 On Render's free plan the API sleeps after 15 idle minutes and takes about a minute to wake. Its disk
@@ -161,7 +163,8 @@ is temporary, so the monthly averages and saved typical patterns are lost on eac
 | Places | 30% | 40% | Station 5, mall or market 4, shop, office or similar 1. `100 × √(points / 600)` |
 | Baseline | 25% | 60% | Density on a log scale from 10 to 20,000 per sq km. With night lights: 70/30 |
 
-Bands: Low below 25, Moderate from 25, High from 50, Peak Surge from 75.
+Bands: Low below 25, Moderate from 25, High from 50, Peak Surge from 75. Those are the API values.
+The app shows them as Quiet, Moderate, Busy and Packed (`frontend/src/density.js`).
 
 The 600-point ceiling, the density range and the band limits are judgement calls. Check them against
 places you know, then adjust `backend/bharatpulse/scoring.py`.
