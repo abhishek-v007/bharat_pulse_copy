@@ -2,15 +2,20 @@ const PATHS = {
   search: "M10.5 4a6.5 6.5 0 1 0 4 11.6l4.7 4.7 1.4-1.4-4.7-4.7A6.5 6.5 0 0 0 10.5 4m0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9",
   close: "m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z",
   transit: "M7 3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-2.6 3L19 20v1h-2l-2.5-3h-5L7 21H5v-1l1.6-2A3 3 0 0 1 4 15V6a3 3 0 0 1 3-3m-1 4v4h12V7zm2 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3m8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3",
+  car: "M18.920 6.010A1.500 1.500 0 0 0 17.500 5h-11a1.500 1.500 0 0 0-1.420 1.010L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8zM6.500 16a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3m11 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3M5 11l1.500-4.500h11L19 11z",
+  clock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16m-1 3v5.500l4.300 2.600 1-1.700-3.300-1.900V7z",
+  pin: "M12 2a7 7 0 0 0-7 7c0 5.250 7 13 7 13s7-7.750 7-13a7 7 0 0 0-7-7m0 9.500a2.500 2.500 0 1 1 0-5 2.500 2.500 0 0 1 0 5",
+  area: "m15 5-6-2-5.400 1.800A1 1 0 0 0 3 5.700V20l.300.100L9 18l6 2 5.400-1.800a1 1 0 0 0 .600-.900V3l-.300-.100zM10 5.500l4 1.300v11.700l-4-1.300z",
+  people: "M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7m7 1a3 3 0 1 0 0 6 3 3 0 0 0 0-6M9 13.500c-3 0-7 1.500-7 4V20h14v-2.500c0-2.500-4-4-7-4m8 .1c1 .9 1.500 2.200 1.500 3.900V20H22v-2c0-2.500-2.500-4-5-4.400",
   market: "M8 8V7a4 4 0 0 1 8 0v1h3l1 12H4L5 8zm2 0h4V7a2 2 0 0 0-4 0z",
 };
 
 export const iconSvg = (name, size, fill) =>
-  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill}" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill}" fill-rule="evenodd" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 
 export default function Icon({ name, size = 22, className = "" }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true" className={`shrink-0 ${className}`}>
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" fillRule="evenodd" aria-hidden="true" className={`shrink-0 ${className}`}>
       <path d={PATHS[name]} />
     </svg>
   );

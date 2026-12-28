@@ -75,7 +75,7 @@ export default function Combobox({ label, options, value, onChange, placeholder,
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        className="h-10 w-full truncate rounded-full border border-rule bg-white px-4 text-base placeholder:text-muted hover:bg-wash disabled:bg-wash disabled:opacity-70"
+        className="h-11 w-full truncate rounded-xl border border-rule bg-white px-3.5 text-base placeholder:text-muted hover:bg-wash disabled:bg-wash disabled:opacity-70"
       />
       {open && (
         <ul
@@ -105,7 +105,7 @@ export default function Combobox({ label, options, value, onChange, placeholder,
             </li>
           ))}
           {matches.length === 0 && (
-            <li className="px-3 py-2 text-muted">Nothing matches “{query}”</li>
+            <li className="px-3 py-2 text-muted">No match for “{query}”</li>
           )}
         </ul>
       )}

@@ -30,6 +30,7 @@ class Settings:
         )
     )
     tomtom_daily_limit: int = field(default_factory=lambda: int(_env("TOMTOM_DAILY_LIMIT", "600")))
+    search_daily_limit: int = field(default_factory=lambda: int(_env("SEARCH_DAILY_LIMIT", "600")))
     cache_ttl: int = field(default_factory=lambda: int(_env("CACHE_TTL_SECONDS", "1200")))
     districts_url: str = field(
         default_factory=lambda: _env(
@@ -44,6 +45,10 @@ class Settings:
         default_factory=lambda: _env("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
     )
 
+    photon_url: str = field(
+        default_factory=lambda: _env("PHOTON_URL", "https://photon.komoot.io/api/")
+    )
+
     @property
     def user_agent(self) -> str:
-        return f"BharatPulse/1.0 ({self.contact or 'contact not configured'})"
+        return f"CrowdFinder/1.0 ({self.contact or 'contact not configured'})"

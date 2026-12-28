@@ -30,7 +30,8 @@ class Upstream:
     """Stands in for TomTom, Overpass and Nominatim and counts calls."""
 
     def __init__(self):
-        self.calls = {"tomtom": 0, "overpass": 0, "nominatim": 0}
+        self.calls = {"tomtom": 0, "overpass": 0, "nominatim": 0, "photon": 0, "search": 0}
+        self.photon_status = self.search_status = 200
         self.tomtom_status = self.overpass_status = 200
         self.flow = {
             "currentSpeed": 20, "freeFlowSpeed": 40, "confidence": 0.9, "roadClosure": False,
@@ -43,6 +44,16 @@ class Upstream:
     async def __call__(self, request):
         host = request.url.host
         await asyncio.sleep(0.01)
+        if "/search/" in request.url.path and "tomtom" in host:
+            self.calls["search"] += 1
+            return httpx.Response(self.search_status, json={"results": [
+                {"type": "Geography", "entityType": "Municipality",
+                 "address": {"freeformAddress": f"{n}, X", "municipality": "New Delhi",
+                             "countrySubdivision": "Delhi"},
+                 "position": {"lat": lat, "lon": 77.219}}
+                for n, lat in (("Titan Gate", 28.632), ("Connaught Place", 28.632),
+                               ("Connaught Place", 28.633))
+            ]})
         if "tomtom" in host:
             self.calls["tomtom"] += 1
             if "calculateRoute" in request.url.path:
@@ -55,6 +66,15 @@ class Upstream:
         if "overpass" in host:
             self.calls["overpass"] += 1
             return httpx.Response(self.overpass_status, json={"elements": ELEMENTS})
+        if "photon" in host:
+            self.calls["photon"] += 1
+            return httpx.Response(self.photon_status, json={"features": [
+                {"properties": {"name": n, "city": "New Delhi", "state": "Delhi"},
+                 "geometry": {"coordinates": [lon, lat]}}
+                for n, lat, lon in (("Connaught Place", 28.632, 77.219),
+                                    ("Connaught Place", 28.633, 77.219),
+                                    ("Connaught Abroad", 31.5, 74.3))
+            ]})
         self.calls["nominatim"] += 1
         bounded = "bounded" in str(request.url)
         return httpx.Response(200, json=[] if bounded else self.places)
@@ -90,7 +110,7 @@ def test_live_analysis_then_cache(tmp_path):
         # 28.6316, 77.2168 rounds to the same 110 m cell.
         again = (await api.get("/api/analyze", params={"lat": 28.6316, "lon": 77.2168})).json()
         assert again["cached"] is True
-        assert up.calls == {"tomtom": 1, "overpass": 1, "nominatim": 0}
+        assert up.calls == {"tomtom": 1, "overpass": 1, "nominatim": 0, "photon": 0, "search": 0}
         hours = (await api.get("/api/history", params=CP)).json()
         assert hours["recorded_hours"] == 1 and len(hours["hours"]) == 24
 
@@ -169,6 +189,38 @@ def test_search_widens_to_india_and_caches(tmp_path):
         assert body["scope"] == "india" and body["results"][0]["name"] == "Hampi"
         await api.get("/api/search", params=params)
         assert up.calls["nominatim"] == 2
+
+    run(tmp_path, scenario)
+
+
+def test_suggestions_drop_repeats_and_loose_guesses_and_cache(tmp_path):
+    async def scenario(api, up):
+        body = (await api.get("/api/suggest", params={"q": "Conna"})).json()
+        assert [p["name"] for p in body["places"]] == ["Connaught Place"]
+        assert body["places"][0]["label"] == "New Delhi, Delhi"
+        await api.get("/api/suggest", params={"q": " conna "})
+        assert (up.calls["search"], up.calls["photon"], up.calls["nominatim"]) == (1, 0, 0)
+        assert up.calls["tomtom"] == 0  # typing never touches the traffic calls
+
+    run(tmp_path, scenario)
+
+
+def test_suggestions_fall_back_to_photon(tmp_path):
+    async def scenario(api, up):
+        up.search_status = 429
+        body = (await api.get("/api/suggest", params={"q": "conna"})).json()
+        assert "Connaught Place" in [p["name"] for p in body["places"]]
+        assert up.calls["photon"] == 1
+
+    run(tmp_path, scenario)
+
+
+def test_district_suggestions_survive_an_outage(tmp_path):
+    async def scenario(api, up):
+        up.search_status = up.photon_status = 503
+        name = next(iter(main.app.state.services.index.by_id.values())).name
+        body = (await api.get("/api/suggest", params={"q": name[:4]})).json()
+        assert body["places"] == [] and name in [d["name"] for d in body["districts"]]
 
     run(tmp_path, scenario)
 

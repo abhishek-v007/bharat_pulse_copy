@@ -1,9 +1,9 @@
-// One definition of the bands, shared by the scale, the map circle and the legend.
+// One definition of the bands, shared by every badge, bar, map circle and legend.
 export const BANDS = [
-  { from: 0, to: 25, status: "Low", color: "#3f9a63", ink: "#256b41" },
-  { from: 25, to: 50, status: "Moderate", color: "#e9bd35", ink: "#7a5a00" },
-  { from: 50, to: 75, status: "High", color: "#e5812f", ink: "#9a4a08" },
-  { from: 75, to: 100, status: "Peak Surge", color: "#c8372d", ink: "#a3241b" },
+  { to: 25, status: "Quiet", color: "#10b981", ink: "#0d7a52", soft: "#ebf7f2", advice: "A good time to go." },
+  { to: 50, status: "Moderate", color: "#f5b90b", ink: "#855700", soft: "#fef5e7", advice: "Some crowd, but not packed." },
+  { to: 75, status: "Busy", color: "#f97316", ink: "#a8410a", soft: "#ffefe3", advice: "Allow extra time." },
+  { to: 100, status: "Packed", color: "#ef4444", ink: "#b42318", soft: "#fdecec", advice: "Go later if you can." },
 ];
 
 export const bandFor = (score) => BANDS.find((b) => score < b.to) ?? BANDS[BANDS.length - 1];
@@ -15,3 +15,24 @@ export const CATEGORY = {
 };
 
 export const formatDistance = (m) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`);
+
+export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** Date and time in India, wherever the visitor's device is. */
+export const indiaNow = () => new Date(Date.now() + 5.5 * 3600e3); // read with getUTC*()
+const today = () => (indiaNow().getUTCDay() + 6) % 7; // 0 is Monday
+
+/** "When are you going?" Each answer opens the usual pattern on that day. */
+export const TRIPS = [
+  { id: "today", label: "Today", day: () => null }, // null follows today
+  { id: "tomorrow", label: "Tomorrow", day: () => (today() + 1) % 7 },
+  { id: "weekend", label: "Weekend", day: () => (today() >= 5 ? null : 5) },
+];
+
+export function formatChecked(iso) {
+  const options = { timeZone: "Asia/Kolkata" };
+  const at = new Date(iso);
+  const time = at.toLocaleTimeString("en-IN", { ...options, hour: "numeric", minute: "2-digit" });
+  const date = (d) => d.toLocaleDateString("en-IN", { ...options, day: "numeric", month: "short" });
+  return date(at) === date(new Date()) ? time : `${date(at)}, ${time}`;
+}

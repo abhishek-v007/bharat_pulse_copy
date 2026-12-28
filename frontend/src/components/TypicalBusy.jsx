@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { bandFor } from "../density.js";
+import { DAYS, bandFor } from "../density.js";
+import { Meter } from "./ui.jsx";
 
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const CHART_PX = 132;
 
 const clock = (h) => `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`;
-const slotName = (h) => `${clock(h)} to ${clock((h + 2) % 24)}`;
+export const slotName = (h) => `${clock(h)} to ${clock((h + 2) % 24)}`;
 
 /** Plain-language comparison. Gaps under 5 points are too small to call. */
 function compare(live, usual) {
@@ -16,7 +16,7 @@ function compare(live, usual) {
   return `${size} ${gap > 0 ? "busier" : "quieter"} than usual`;
 }
 
-const checks = (n) => `${n} live ${n === 1 ? "check" : "checks"}`;
+const checks = (n) => `${n} ${n === 1 ? "check" : "checks"}`;
 
 /** This month against the last three, using only readings the app really took here. */
 function MonthCompare({ month, previous, tracked }) {
@@ -29,14 +29,14 @@ function MonthCompare({ month, previous, tracked }) {
   if (usual === null) {
     const first = previous.at(-1).label.split(" ")[0];
     const last = previous[0].label;
-    summary = `No live checks were saved here from ${first} to ${last}, so there is nothing to compare yet. New checks are kept from now on.`;
+    summary = `No checks here from ${first} to ${last}, so there is nothing to compare yet. We save new checks from now on.`;
   } else if (month.average === null) {
-    summary = `Earlier months average ${Math.round(usual)}. No live checks here yet this month.`;
+    summary = `The last 3 months average ${Math.round(usual)}. No checks here yet this month.`;
   } else {
     const gap = Math.round(month.average) - Math.round(usual);
     const change =
       gap === 0 ? "The same as" : `${Math.abs(gap)} points ${gap > 0 ? "busier" : "quieter"} than`;
-    summary = `${change} the earlier average of ${Math.round(usual)}.`;
+    summary = `${change} the last 3 months, which average ${Math.round(usual)}.`;
   }
 
   return (
@@ -49,51 +49,39 @@ function MonthCompare({ month, previous, tracked }) {
             <div className="flex items-baseline justify-between gap-3">
               <span className={i === 0 ? "font-semibold" : ""}>{m.label}</span>
               {m.average === null ? (
-                <span className="text-sm text-muted">No checks saved</span>
+                <span className="text-sm text-muted">No checks</span>
               ) : (
                 <span>
                   <span className="text-sm text-muted">{checks(m.readings)} </span>
                   <span className="font-semibold" style={{ color: bandFor(m.average).ink }}>
-                    {Math.round(m.average)} {bandFor(m.average).status}
+                    {bandFor(m.average).status} {Math.round(m.average)}
                   </span>
                 </span>
               )}
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-rule" aria-hidden="true">
-              {m.average !== null && (
-                <div
-                  className="h-full rounded-full"
-                  style={{
-                    width: `${m.average}%`,
-                    background: bandFor(m.average).color,
-                    opacity: i === 0 ? 1 : 0.6,
-                  }}
-                />
-              )}
+            <div className="mt-1">
+              <Meter score={m.average} className="h-2" faded={i > 0} />
             </div>
           </li>
         ))}
       </ul>
       {tracked && (
         <p className="mt-3 border-t border-rule pt-2.5 text-sm text-muted">
-          Checked automatically every 2 hours from 6 am to midnight, while BharatPulse is running.
+          We check this place every 2 hours from 6 am to midnight, while CrowdFinder is running.
         </p>
       )}
     </div>
   );
 }
 
-export default function TypicalBusy({ result, month, previous, tracked }) {
-  const { lat, lon } = result;
-  const [day, setDay] = useState(null); // null follows today in India
+/** The usual pattern for one weekday. `day` null follows today in India. */
+export function useTypical(lat, lon, day) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [picked, setPicked] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     setError(null);
-    setPicked(null);
     api
       .typical(lat, lon, day, controller.signal)
       .then(setData)
@@ -102,9 +90,14 @@ export default function TypicalBusy({ result, month, previous, tracked }) {
   }, [lat, lon, day]);
 
   const shownDay = day ?? data?.today;
-  const ready = data && data.weekday === shownDay && !error;
+  const ready = Boolean(data) && data.weekday === shownDay && !error;
   const slots = ready ? data.slots : [];
-  const scored = slots.filter((s) => s.score !== null);
+  return { data, error, shownDay, ready, slots, scored: slots.filter((s) => s.score !== null) };
+}
+
+export default function TypicalBusy({ result, typical, onDay, month, previous, tracked }) {
+  const { data, error, shownDay, ready, slots, scored } = typical;
+  const [picked, setPicked] = useState(null);
   const live = result.mode === "live_proxy" ? result.score : null;
   const current = slots.find((s) => s.now && s.score !== null);
   const peak = scored.length ? scored.reduce((a, b) => (b.score > a.score ? b : a)) : null;
@@ -117,11 +110,11 @@ export default function TypicalBusy({ result, month, previous, tracked }) {
   return (
     <section aria-labelledby="typical-title">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id="typical-title" className="text-lg font-semibold">
-          Typically busy
+        <h3 id="typical-title" className="text-lg font-bold tracking-tight">
+          How busy it usually is
         </h3>
         {(data?.month ?? month?.label) && (
-          <p className="font-medium text-muted">{data?.month ?? month.label}</p>
+          <p className="shrink-0 text-sm font-medium text-muted">{data?.month ?? month.label}</p>
         )}
       </div>
 
@@ -132,9 +125,12 @@ export default function TypicalBusy({ result, month, previous, tracked }) {
             type="button"
             aria-label={i === data?.today ? `${name}, today` : name}
             aria-pressed={i === shownDay}
-            onClick={() => setDay(i)}
+            onClick={() => {
+              setPicked(null);
+              onDay(i);
+            }}
             className={`h-9 rounded-full text-sm font-medium transition-colors ${
-              i === shownDay ? "bg-tint text-survey" : "text-muted hover:bg-wash"
+              i === shownDay ? "bg-ink text-white" : "text-muted hover:bg-wash"
             }`}
           >
             {name.slice(0, 3)}
@@ -146,7 +142,7 @@ export default function TypicalBusy({ result, month, previous, tracked }) {
         <p className="mt-3 text-muted">{message}</p>
       ) : !ready ? (
         <div role="status" className="mt-3">
-          <p className="h-12 text-muted">Loading the usual pattern</p>
+          <p className="h-12 text-muted">Loading usual busy hours…</p>
           <div className="mt-3 animate-pulse rounded-lg bg-wash" style={{ height: CHART_PX }} />
           <div className="h-6" />
         </div>
@@ -156,13 +152,13 @@ export default function TypicalBusy({ result, month, previous, tracked }) {
             <p className="leading-snug">
               <span className="font-semibold">{slotName(focus.hour)}: </span>
               <span className="font-semibold" style={{ color: bandFor(focus.score).ink }}>
-                usually {bandFor(focus.score).status}
+                usually {bandFor(focus.score).status.toLowerCase()}
               </span>
               <span className="text-muted"> ({Math.round(focus.score)})</span>
             </p>
             <p className="text-sm text-muted">
               {focus.now && live !== null
-                ? `Live now: ${Math.round(live)}. ${compare(live, focus.score)}.`
+                ? `Right now: ${Math.round(live)}. ${compare(live, focus.score)}.`
                 : `Busiest on ${DAYS[shownDay]}s from ${slotName(peak.hour)}.`}
             </p>
           </div>
@@ -187,8 +183,8 @@ export default function TypicalBusy({ result, month, previous, tracked }) {
                 const text =
                   slot.score === null
                     ? `${slotName(slot.hour)}: no data`
-                    : `${slotName(slot.hour)}: usually ${Math.round(slot.score)}, ${slot.status}${
-                        showLive ? `. Live now ${Math.round(live)}` : ""
+                    : `${slotName(slot.hour)}: usually ${bandFor(slot.score).status.toLowerCase()}, ${Math.round(slot.score)}${
+                        showLive ? `. Right now ${Math.round(live)}` : ""
                       }`;
                 return (
                   <li key={slot.hour} className="h-full flex-1">
@@ -232,7 +228,7 @@ export default function TypicalBusy({ result, month, previous, tracked }) {
           {current && live !== null && (
             <p className="mt-2 flex items-center gap-2 text-sm text-muted">
               <span className="h-[3px] w-5 rounded-full bg-ink" aria-hidden="true" />
-              Live now
+              Right now
             </p>
           )}
         </>
@@ -240,8 +236,7 @@ export default function TypicalBusy({ result, month, previous, tracked }) {
 
       {ready && scored.length > 0 && (
         <p className="mt-2 text-sm text-muted">
-          The bars use TomTom’s usual traffic for each weekday. They don’t adjust for festivals or
-          holidays this month.
+          Based on usual traffic for each weekday. Festivals and holidays can be busier.
         </p>
       )}
       <MonthCompare month={month} previous={previous} tracked={tracked} />

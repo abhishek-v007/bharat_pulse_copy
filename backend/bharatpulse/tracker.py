@@ -55,8 +55,11 @@ class Tracker:
         self._path, self._hours, self._history, self._check = path, hours, history, check
         self._tries: Counter = Counter()
 
+    def places(self) -> list[dict]:
+        return load_places(self._path)
+
     def tracks(self, lat: float, lon: float) -> bool:
-        return any((p["lat"], p["lon"]) == (lat, lon) for p in load_places(self._path))
+        return any((p["lat"], p["lon"]) == (lat, lon) for p in self.places())
 
     async def round(self, now: dt.datetime) -> int:
         """Check every place that has no reading in this slot yet. Returns how many ran."""
@@ -65,7 +68,7 @@ class Tracker:
             return 0
         self._tries = Counter({k: n for k, n in self._tries.items() if k[0] == start})
         ran = 0
-        for place in load_places(self._path):
+        for place in self.places():
             lat, lon = place["lat"], place["lon"]
             key = (start, lat, lon)
             if self._tries[key] >= MAX_TRIES:

@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Anek Latin", "Noto Sans", system-ui, sans-serif;
-  --color-ink: #1f2527;
-  --color-muted: #566166;
-  --color-rule: #e1e6e8;
-  --color-wash: #f1f4f5;
-  --color-survey: #00677a; /* actions, transit */
-  --color-tint: #d5eef2; /* selected controls */
-  --color-bazaar: #7b3f86; /* markets */
-  --shadow-float: 0 1px 2px rgb(31 37 39 / 0.2), 0 3px 10px rgb(31 37 39 / 0.14);
+  --font-sans: "Plus Jakarta Sans", "Noto Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-ink: #11161c; /* text, main buttons */
+  --color-muted: #5b6470;
+  --color-rule: #e6e4dc;
+  --color-wash: #f7f6f2; /* page and inset panels */
+  --color-track: #ebe9e1; /* empty part of a bar, segmented controls */
+  --color-accent: #0d7a52; /* best time, links */
+  --color-tint: #ebf7f2;
+  --shadow-card: 0 2px 12px -4px rgb(17 22 28 / 0.06), 0 1px 2px rgb(17 22 28 / 0.03);
+  --shadow-float: 0 8px 30px -12px rgb(17 22 28 / 0.22), 0 1px 3px rgb(17 22 28 / 0.12);
 }
 
 html,
@@ -19,6 +21,7 @@ body,
 }
 
 body {
+  background: var(--color-wash);
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -27,12 +30,7 @@ body {
 .leaflet-container {
   font-family: var(--font-sans);
   font-size: 0.875rem;
-  background: var(--color-wash);
-}
-
-/* Quieter base map, so the score circle and places stand out. */
-.quiet-tiles {
-  filter: saturate(0.6) brightness(1.06) contrast(0.92);
+  background: #87d2ea; /* sea, while the map loads */
 }
 
 .leaflet-container .leaflet-bar {
@@ -65,7 +63,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-survey);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 

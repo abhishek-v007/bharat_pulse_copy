@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import L from "leaflet";
+import "maplibre-gl/dist/maplibre-gl.css";
+import "@maplibre/maplibre-gl-leaflet";
 import {
   Circle,
   CircleMarker,
@@ -7,27 +9,46 @@ import {
   MapContainer,
   Marker,
   Popup,
-  TileLayer,
   ZoomControl,
   useMap,
   useMapEvents,
 } from "react-leaflet";
 import { BANDS, CATEGORY, bandFor, formatDistance } from "../density.js";
+import { MAP_STYLE } from "../mapStyle.js";
 import { iconSvg } from "./Icon.jsx";
 
 const INDIA = [
   [6.5, 68],
   [35.7, 97.5],
 ];
+// How far the map can be dragged, so a hard swipe cannot leave the region.
+const REGION = [
+  [-12, 40],
+  [48, 125],
+];
 const RADIUS_M = 1500;
-const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const cartoKey = import.meta.env.VITE_CARTO_KEY;
-const TILES = cartoKey
-  ? {
-      url: `https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${cartoKey}`,
-      attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>`,
+const CREDIT =
+  '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+/** The base map. Falls back to plain OpenStreetMap images where WebGL is missing. */
+function BaseMap() {
+  const map = useMap();
+  useEffect(() => {
+    let layer;
+    try {
+      layer = L.maplibreGL({ style: MAP_STYLE, attributionControl: false }).addTo(map);
+    } catch {
+      layer?.remove();
+      layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
     }
-  : { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: OSM };
+    map.attributionControl.addAttribution(CREDIT);
+    return () => {
+      map.attributionControl.removeAttribution(CREDIT);
+      layer.remove();
+    };
+  }, [map]);
+  return null;
+}
 
 const badge = (category) =>
   L.divIcon({
@@ -41,13 +62,13 @@ const PIN = L.divIcon({
   className: "map-icon",
   iconSize: [34, 44],
   iconAnchor: [17, 43],
-  html: `<svg viewBox="0 0 34 44" width="34" height="44" aria-hidden="true"><path d="M17 1.5A15.5 15.5 0 0 0 1.5 17c0 10.5 12 15.500 15.5 26C20.500 32.500 32.500 27.500 32.500 17A15.500 15.500 0 0 0 17 1.500z" fill="#1f2527" stroke="#fff" stroke-width="2"/><circle cx="17" cy="17" r="5.500" fill="#fff"/></svg>`,
+  html: `<svg viewBox="0 0 34 44" width="34" height="44" aria-hidden="true"><path d="M17 1.5A15.5 15.5 0 0 0 1.5 17c0 10.5 12 15.500 15.5 26C20.500 32.500 32.500 27.500 32.500 17A15.500 15.500 0 0 0 17 1.500z" fill="#11161c" stroke="#fff" stroke-width="2"/><circle cx="17" cy="17" r="5.500" fill="#fff"/></svg>`,
 });
 
 /** Screen space covered by the floating panel, so the camera can centre on what is left. */
 const covered = (map) => {
   const { x, y } = map.getSize();
-  return x >= 768 ? { left: 424, top: 0, bottom: 0 } : { left: 0, top: 150, bottom: y * 0.5 };
+  return x >= 768 ? { left: 424, top: 0, bottom: 0 } : { left: 0, top: 170, bottom: y * 0.5 };
 };
 
 function PickOnClick({ onPick }) {
@@ -116,11 +137,11 @@ function Legend({ showPlaces }) {
 }
 
 export default function MapView({ boundary, point, result, loading, onPick }) {
-  const color = result ? bandFor(result.score).color : "#00677a";
+  const color = result ? bandFor(result.score).color : "#11161c";
   return (
     <>
-      <MapContainer bounds={INDIA} minZoom={4} zoomControl={false} className="h-full w-full">
-        <TileLayer {...TILES} maxZoom={19} className={cartoKey ? "" : "quiet-tiles"} />
+      <MapContainer bounds={INDIA} maxBounds={REGION} maxBoundsViscosity={1} minZoom={4} maxZoom={19} zoomControl={false} className="h-full w-full">
+        <BaseMap />
         <ZoomControl position="bottomright" />
         <PickOnClick onPick={onPick} />
         <Camera boundary={boundary} point={point} />
@@ -131,10 +152,10 @@ export default function MapView({ boundary, point, result, loading, onPick }) {
             data={boundary}
             interactive={false}
             style={{
-              color: "#00677a",
+              color: "#11161c",
               weight: 2.5,
               dashArray: "2 6",
-              fillColor: "#00677a",
+              fillColor: "#11161c",
               fillOpacity: point ? 0 : 0.07,
             }}
           />
@@ -161,7 +182,7 @@ export default function MapView({ boundary, point, result, loading, onPick }) {
               <strong>{poi.name ?? poi.kind}</strong>
               <br />
               {poi.name ? `${poi.kind}, ` : ""}
-              {formatDistance(poi.distance_m)} from the pin
+              {formatDistance(poi.distance_m)} away
             </Popup>
           );
           return BADGES[poi.category] ? (

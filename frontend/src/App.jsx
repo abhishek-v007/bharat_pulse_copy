@@ -1,9 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
-import MapView from "./components/MapView.jsx";
+import Home from "./components/Home.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 
+// The map library is large, so the start page does not wait for it.
+const MapView = lazy(() => import("./components/MapView.jsx"));
+
+/** The map has its own address, so the browser's Back button returns to the start page. */
+function useOnMap() {
+  const [onMap, setOnMap] = useState(() => window.location.hash === "#map");
+  useEffect(() => {
+    const update = () => setOnMap(window.location.hash === "#map");
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  return onMap;
+}
+
 export default function App() {
+  const onMap = useOnMap();
+  const [trip, setTrip] = useState("today"); // when the visitor is going
   const [catalog, setCatalog] = useState(null);
   const [catalogError, setCatalogError] = useState(null);
   const [stateName, setStateName] = useState(null);
@@ -89,16 +105,44 @@ export default function App() {
     setDistrictId(id);
   };
 
+  const pickDistrict = ({ id, state }) => {
+    clearPoint();
+    setStateName(state);
+    setDistrictId(id);
+    window.location.hash = "map";
+  };
+
+  if (!onMap) {
+    return (
+      <Home
+        count={catalog && !catalog.is_sample ? catalog.count : null}
+        trip={trip}
+        onTrip={setTrip}
+        onSelect={(lat, lon, name) => {
+          analyze(lat, lon, name);
+          window.location.hash = "map";
+        }}
+        onDistrict={pickDistrict}
+        onMap={() => {
+          chooseState(null);
+          window.location.hash = "map";
+        }}
+      />
+    );
+  }
+
   return (
     <div className="relative h-full overflow-hidden">
       <main className="absolute inset-0">
-        <MapView
-          boundary={boundary}
-          point={point}
-          result={result}
-          loading={loading}
-          onPick={analyze}
-        />
+        <Suspense fallback={null}>
+          <MapView
+            boundary={boundary}
+            point={point}
+            result={result}
+            loading={loading}
+            onPick={analyze}
+          />
+        </Suspense>
       </main>
       <Sidebar
         catalog={catalog}
@@ -107,6 +151,7 @@ export default function App() {
         stateName={stateName}
         districtId={districtId}
         boundary={boundary}
+        trip={trip}
         point={point}
         result={result}
         hours={hours}
@@ -114,6 +159,7 @@ export default function App() {
         error={error}
         onState={chooseState}
         onDistrict={chooseDistrict}
+        onPickDistrict={pickDistrict}
         onAnalyze={analyze}
         onClear={clearPoint}
       />

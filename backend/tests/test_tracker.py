@@ -74,3 +74,13 @@ def test_broken_or_missing_list_checks_nothing(setup):
     assert go(at(9)) == 0
     path.unlink()
     assert go(at(9)) == 0 and calls == [] and load_places(path) == []
+
+
+def test_latest_reading_is_the_newest_and_never_invented(tmp_path):
+    history = History(tmp_path / "h.sqlite3")
+    assert history.latest(1, 2) is None
+    history.record(1, 2, 70, at(10))
+    history.record(1, 2, 40, at(8))
+    latest = history.latest(1, 2)
+    assert latest["score"] == 70
+    assert dt.datetime.fromisoformat(latest["checked_at"]) == at(10)

@@ -43,6 +43,18 @@ class History:
                 (lat, lon, int(since.timestamp())),
             ).fetchone() is not None
 
+    def latest(self, lat: float, lon: float) -> dict | None:
+        """The newest live reading taken here, with its time."""
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT score, at FROM observations WHERE lat = ? AND lon = ? ORDER BY at DESC LIMIT 1",
+                (lat, lon),
+            ).fetchone()
+        if row is None:
+            return None
+        at = dt.datetime.fromtimestamp(row[1], dt.UTC).isoformat(timespec="seconds")
+        return {"score": row[0], "checked_at": at}
+
     def month(self, lat: float, lon: float, now: dt.datetime) -> dict:
         """Average of the live readings taken here since the 1st of this month (IST)."""
         local = now.astimezone(IST)
